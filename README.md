@@ -1,21 +1,22 @@
 # Showcase of interoperability between LLVM and C
 
-The `main.ll` uses the `my_fn` which is defined in `my_fn.c`. The `my_fn.ll` is generated from `my_fn.c` and linked with `main.ll` to generate the `merged.bc`. The `merged.bc` is then converted to `merged.o` and linked with the C library to generate the executable `merged`.
+The `*_main.ll` uses the `my_fn` which is defined in `my_fn.c`. The `my_fn.ll` is generated from `my_fn.c` and linked with `*_main.ll` to generate the `merged.bc`. The `merged.bc` is then converted to `merged.o` and linked with the C library to generate the executable `merged`.
+
+## Linux
 
 ```bash
 # Generate my_fn.ll
 clang -S -emit-llvm my_fn.c
 
 # Link them together
-llvm-link main.ll my_fn.ll -o merged.bc
+llvm-link linux-main.ll my_fn.ll -o merged.bc
 
 # Generate object file
 llc -filetype=obj merged.bc -o merged.o
 
-# Link the object file with the C library
+# Link the object file with the C library (linux)
 ld /usr/lib/crt1.o /usr/lib/crti.o merged.o /usr/lib/crtn.o -o merged -lc -dynamic-linker /lib/ld-linux-x86-64.so.2
 ```
-
 The `ld` command needs an explanation:
 
 - `/usr/lib/crt1.o` is the **C runtime initialization file 1**. It contains the **entry point** (_start) for the executable, which eventually calls the `main` function,
@@ -25,6 +26,30 @@ The `ld` command needs an explanation:
 - `/usr/lib/crtn.o` is the **C runtime finalization file**. It contains the epilogue functions used for destructor finalization.
 
 Noticing that by using these object files, which depend on the `libc` library, we have to avoid to pass `-e main` to the `ld` command.
+
+## macOS
+
+```bash
+# Generate my_fn.ll
+clang -S -emit-llvm my_fn.c
+
+# Link them together
+llvm-link macos-main.ll my_fn.ll -o merged.bc
+
+# Generate object file
+llc -filetype=obj merged.bc -o merged.o
+
+# Link the object file with the C library (macOS)
+ld -o main -e _main main.o -L/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib -lSystem
+```
+
+The `ld` command needs an explanation:
+
+- `-e _main` specifies the entry point of the executable, which is `_main` in this case (the underscore is required on macOS),
+
+- `-L/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib` specifies the path to the C library (libSystem.dylib) on macOS,
+
+- `-lSystem` links the C library (libSystem.dylib) to the executable. For instance, it provides the `malloc` function used in `my_fn.c`.
 
 ## Additional commands
 
